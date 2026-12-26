@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 100% Offline: intentionally NO INTERNET permission -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
+    <application
+        android:name=".BzipApplication"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- 1. All archive MIME types + octet-stream for opaque content:// URIs -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="multipart/x-zip" />
+                <data android:mimeType="application/rar" />
+                <data android:mimeType="application/x-rar" />
+                <data android:mimeType="application/vnd.rar" />
+                <data android:mimeType="application/x-rar-compressed" />
+                <data android:mimeType="application/7z" />
+                <data android:mimeType="application/x-7z" />
+                <data android:mimeType="application/x-7z-compressed" />
+                <data android:mimeType="application/tar" />
+                <data android:mimeType="application/x-tar" />
+                <data android:mimeType="application/x-gtar" />
+                <data android:mimeType="application/gzip" />
+                <data android:mimeType="application/x-gzip" />
+                <data android:mimeType="application/x-tgz" />
+                <data android:mimeType="application/xz" />
+                <data android:mimeType="application/x-xz" />
+                <data android:mimeType="application/bzip2" />
+                <data android:mimeType="application/x-bzip" />
+                <data android:mimeType="application/x-bzip2" />
+                <data android:mimeType="application/zstd" />
+                <data android:mimeType="application/x-zstd" />
+                <data android:mimeType="application/x-lzma" />
+                <data android:mimeType="application/x-lzh-compressed" />
+                <data android:mimeType="application/x-compressed" />
+                <data android:mimeType="application/x-archive" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+
+            <!-- 2. Exact suffix matching (Android 12+, handles unlimited dots: .part1.rar, .tar.gz, .7z.001) -->
+            <intent-filter tools:targetApi="s">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathSuffix=".zip" />
+                <data android:pathSuffix=".ZIP" />
+                <data android:pathSuffix=".7z" />
+                <data android:pathSuffix=".7Z" />
+                <data android:pathSuffix=".rar" />
+                <data android:pathSuffix=".RAR" />
+                <data android:pathSuffix=".tar" />
+                <data android:pathSuffix=".gz" />
+                <data android:pathSuffix=".tgz" />
+                <data android:pathSuffix=".xz" />
+                <data android:pathSuffix=".bz2" />
+                <data android:pathSuffix=".zst" />
+                <data android:pathSuffix=".001" />
+            </intent-filter>
+
+            <!-- 3. Suffix matching when file manager sends ACTION_VIEW without MIME type -->
+            <intent-filter tools:targetApi="s">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:pathSuffix=".zip" />
+                <data android:pathSuffix=".ZIP" />
+                <data android:pathSuffix=".7z" />
+                <data android:pathSuffix=".7Z" />
+                <data android:pathSuffix=".rar" />
+                <data android:pathSuffix=".RAR" />
+                <data android:pathSuffix=".tar" />
+                <data android:pathSuffix=".gz" />
+                <data android:pathSuffix=".tgz" />
+                <data android:pathSuffix=".xz" />
+                <data android:pathSuffix=".bz2" />
+                <data android:pathSuffix=".zst" />
+                <data android:pathSuffix=".001" />
+            </intent-filter>
+
+            <!-- 4. Android 10-11 fallback using single-backslash pathPattern -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\.zip" />
+                <data android:pathPattern=".*\.7z" />
+                <data android:pathPattern=".*\.rar" />
+                <data android:pathPattern=".*\..*\.rar" />
+                <data android:pathPattern=".*\.tar" />
+                <data android:pathPattern=".*\.gz" />
+                <data android:pathPattern=".*\..*\.gz" />
+                <data android:pathPattern=".*\.xz" />
+                <data android:pathPattern=".*\.zst" />
+                <data android:pathPattern=".*\.001" />
+                <data android:pathPattern=".*\..*\.001" />
+            </intent-filter>
+
+            <!-- 5. Direct Share -> Open in bzip from Telegram, WhatsApp, and My Files -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/rar" />
+                <data android:mimeType="application/x-rar" />
+                <data android:mimeType="application/vnd.rar" />
+                <data android:mimeType="application/x-rar-compressed" />
+                <data android:mimeType="application/x-7z-compressed" />
+                <data android:mimeType="application/x-tar" />
+                <data android:mimeType="application/gzip" />
+                <data android:mimeType="application/x-xz" />
+                <data android:mimeType="application/zstd" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <service
+            android:name=".cache.CacheCleanupJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>
