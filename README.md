@@ -41,7 +41,7 @@ Get the latest signed release APK (`arm64-v8a`, Android 10+, ~4.2 MB) and `SHA25
 
 - `:core-native` — 7-Zip 26.06 C/C++ engine compiled with NDK r28 (`arm64-v8a`, `16 KB` ELF `LOAD` alignment) behind a thin JNI bridge (`libbzip_core.so`).
 - `:core-vault` — Android Keystore AES-256-GCM encrypted Password Vault v2, Smart Password Solver, and local preferences.
-- `:app` — Minimalist Google Material 3 UI (Jetpack Compose), `JobScheduler` cache cleanup service, and `ACTION_VIEW` / `ACTION_SEND` integration.
+- `:app` — Minimalist Material 3 UI (Jetpack Compose), `JobScheduler` cache cleanup service, and `ACTION_VIEW` / `ACTION_SEND` integration.
 
 ## Build Requirements
 

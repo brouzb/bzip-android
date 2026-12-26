@@ -270,7 +270,6 @@ fun ArchiveViewerScreen(
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (state.activePassword != null) {
                 ActivePasswordBar(password = state.activePassword!!)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             if (state.isSolvingVault) {
                 VaultSolvingBanner(
@@ -278,7 +277,6 @@ fun ArchiveViewerScreen(
                     total = state.vaultTotal,
                     onStop = { controller.cancelActiveOperation() }
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             if (crumbs.size > 1) {
                 ArchiveBreadcrumbs(crumbs = crumbs, onNavigate = {
@@ -351,10 +349,7 @@ fun ArchiveViewerScreen(
                                 if (row is ViewerRow.FileRow) controller.openEntryPreview(row.entry, forceChooser = true)
                             }
                         )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 64.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                        )
+                        
                     }
                 }
             }

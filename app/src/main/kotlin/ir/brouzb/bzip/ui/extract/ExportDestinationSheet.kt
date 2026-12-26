@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.DriveFileMove
-import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -27,10 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ir.brouzb.bzip.ui.common.TonalIconBadge
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,14 +55,19 @@ fun ExportDestinationSheet(
         ExtractionTargetHelper.displayPath(File(lastExportDir), storageRootPath)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
                 Text(
                     text = "Export destination",
                     style = MaterialTheme.typography.titleLarge
@@ -73,41 +80,30 @@ fun ExportDestinationSheet(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
             if (allowAdjacentExport && namedFolder != null) {
-                ExportOptionRow(
-                    icon = Icons.Outlined.CreateNewFolder,
+                ExportOptionCard(
+                    icon = Icons.Rounded.CreateNewFolder,
                     title = "Extract to \"$cleanName/\"",
                     subtitle = ExtractionTargetHelper.displayPath(namedFolder, storageRootPath),
                     highlighted = true,
                     onClick = { onExtractToNamedFolder(namedFolder) }
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 68.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                )
             }
 
             if (allowAdjacentExport && adjacentDir != null) {
-                ExportOptionRow(
-                    icon = Icons.Outlined.FolderOpen,
+                ExportOptionCard(
+                    icon = Icons.Rounded.FolderOpen,
                     title = "Extract next to archive",
                     subtitle = ExtractionTargetHelper.displayPath(adjacentDir, storageRootPath),
                     highlighted = false,
                     onClick = { onExtractHere(adjacentDir) }
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 68.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                )
             }
 
-            ExportOptionRow(
-                icon = Icons.Outlined.DriveFileMove,
+            ExportOptionCard(
+                icon = Icons.Rounded.DriveFileMove,
                 title = "Choose folder in storage…",
-                subtitle = "Opens at last saved: $lastDirDisplay",
+                subtitle = "Last saved: $lastDirDisplay",
                 highlighted = !allowAdjacentExport,
                 onClick = onChooseFolderInStorage
             )
@@ -116,47 +112,61 @@ fun ExportDestinationSheet(
 }
 
 @Composable
-private fun ExportOptionRow(
+private fun ExportOptionCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
     highlighted: Boolean,
     onClick: () -> Unit
 ) {
-    Row(
+    val cardColor = if (highlighted) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    Surface(
+        color = cardColor,
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Surface(
-            color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.size(40.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            TonalIconBadge(
+                icon = icon,
+                containerColor = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = if (highlighted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Icon(
-                imageVector = icon,
+                imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(8.dp)
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -28,31 +30,40 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.brouzb.bzip.ui.common.BreadcrumbSegment
 import ir.brouzb.bzip.ui.common.FormatUtils
+import ir.brouzb.bzip.ui.common.TonalFileIconBadge
 import ir.brouzb.bzip.ui.common.ViewerRow
 
 @Composable
 fun VaultSolvingBanner(checked: Int, total: Int, onStop: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (total > 0) "Unlocking with Vault ($checked / $total)..." else "Checking Password Vault...",
+                    text = if (total > 0) "Unlocking with Vault ($checked / $total)…" else "Checking Password Vault…",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -61,10 +72,10 @@ fun VaultSolvingBanner(checked: Int, total: Int, onStop: () -> Unit) {
             if (total > 0) {
                 LinearProgressIndicator(
                     progress = { (checked.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
                 )
             } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)))
             }
         }
     }
@@ -75,25 +86,36 @@ fun ArchiveBreadcrumbs(
     crumbs: List<BreadcrumbSegment>,
     onNavigate: (String) -> Unit
 ) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(crumbs.size) {
+        scroll.animateScrollTo(scroll.maxValue)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .horizontalScroll(scroll)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         crumbs.forEachIndexed { idx, seg ->
             if (idx > 0) {
-                Text(" / ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
+            val isLast = idx == crumbs.lastIndex
             Text(
                 text = seg.label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (idx == crumbs.lastIndex) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (idx == crumbs.lastIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (isLast) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable { onNavigate(seg.path) }
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
     }
@@ -117,30 +139,35 @@ fun ArchiveEntryRow(
         is ViewerRow.FolderRow -> row.isEncrypted
         is ViewerRow.FileRow -> row.entry.isEncrypted
     }
-    val rowBg = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else Color.Transparent
+    val rowBg = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else Color.Transparent
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(rowBg)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 10.dp, end = 4.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (selectionMode) {
-            Icon(
-                imageVector = if (isSelected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                contentDescription = if (isSelected) "Selected" else "Not selected",
-                modifier = Modifier.size(24.dp),
-                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Box(
+                modifier = Modifier.size(42.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = if (isSelected) "Selected" else "Not selected",
+                    modifier = Modifier.size(24.dp),
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
-            Icon(
-                imageVector = FormatUtils.iconFor(row.displayName, isDir),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = if (isDir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            TonalFileIconBadge(
+                name = row.displayName,
+                isDirectory = isDir
             )
         }
 
@@ -148,11 +175,12 @@ fun ArchiveEntryRow(
             Text(
                 text = row.displayName,
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isDir) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             val subtitle = when (row) {
-                is ViewerRow.FolderRow -> "${row.directChildCount} items"
+                is ViewerRow.FolderRow -> if (row.directChildCount == 1) "1 item" else "${row.directChildCount} items"
                 is ViewerRow.FileRow -> buildString {
                     append(FormatUtils.formatBytes(row.entry.sizeBytes))
                     val date = FormatUtils.formatDate(row.entry.modifiedEpochMillis)
@@ -170,18 +198,27 @@ fun ArchiveEntryRow(
         }
 
         if (isEncrypted) {
-            Icon(
-                imageVector = Icons.Outlined.Lock,
-                contentDescription = "Encrypted",
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = "Encrypted",
+                    modifier = Modifier.padding(5.dp).size(14.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         if (!selectionMode) {
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Item options")
+                    Icon(
+                        Icons.Rounded.MoreVert,
+                        contentDescription = "Item options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     if (!isDir) {

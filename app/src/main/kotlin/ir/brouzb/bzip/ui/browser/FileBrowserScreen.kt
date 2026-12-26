@@ -12,39 +12,45 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +61,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.brouzb.bzip.BzipApplication
@@ -63,6 +70,7 @@ import ir.brouzb.bzip.engine.MultiPartDetector
 import ir.brouzb.bzip.engine.NativeCancelToken
 import ir.brouzb.bzip.ui.common.FormatUtils
 import ir.brouzb.bzip.ui.common.KeepScreenOn
+import ir.brouzb.bzip.ui.common.PillSearchBar
 import ir.brouzb.bzip.ui.compress.CompressHelper
 import ir.brouzb.bzip.ui.compress.CompressProgressDialog
 import ir.brouzb.bzip.ui.compress.CompressProgressState
@@ -79,6 +87,12 @@ private enum class BrowserSortMode(val label: String) {
     NAME("Name (A-Z)"),
     SIZE("Largest first")
 }
+
+private data class BrowserQuickFolder(
+    val label: String,
+    val dir: File,
+    val icon: ImageVector
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -216,36 +230,43 @@ fun FileBrowserScreen(
 
     val quickFolders = remember(storageRoot) {
         listOf(
-            "Storage" to storageRoot,
-            "Download" to File(storageRoot, Environment.DIRECTORY_DOWNLOADS),
-            "Documents" to File(storageRoot, Environment.DIRECTORY_DOCUMENTS),
-            "DCIM" to File(storageRoot, Environment.DIRECTORY_DCIM)
-        ).filter { it.second.exists() }
+            BrowserQuickFolder("Storage", storageRoot, Icons.Rounded.Smartphone),
+            BrowserQuickFolder("Download", File(storageRoot, Environment.DIRECTORY_DOWNLOADS), Icons.Rounded.Download),
+            BrowserQuickFolder("Documents", File(storageRoot, Environment.DIRECTORY_DOCUMENTS), Icons.Rounded.Description),
+            BrowserQuickFolder("DCIM", File(storageRoot, Environment.DIRECTORY_DCIM), Icons.Rounded.Image)
+        ).filter { it.dir.exists() }
     }
 
     val canGoUp = currentDir.absolutePath != storageRoot.absolutePath && currentDir.parentFile != null
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (selectionMode) {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
                     title = { Text("${selectedPaths.size} selected") },
                     navigationIcon = {
                         IconButton(onClick = { selectedPaths = emptySet() }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Clear selection")
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear selection")
                         }
                     },
                     actions = {
                         IconButton(onClick = {
                             selectedPaths = displayedEntries.mapTo(HashSet()) { it.absolutePath }
                         }) {
-                            Icon(Icons.Outlined.SelectAll, contentDescription = "Select all")
+                            Icon(Icons.Rounded.SelectAll, contentDescription = "Select all")
                         }
                     }
                 )
             } else {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
                     title = {
                         Column {
                             Text("bzip", maxLines = 1)
@@ -262,7 +283,7 @@ fun FileBrowserScreen(
                     navigationIcon = {
                         if (canGoUp) {
                             IconButton(onClick = { currentDir.parentFile?.let(onNavigateDir) }) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Up")
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Up")
                             }
                         }
                     },
@@ -273,13 +294,13 @@ fun FileBrowserScreen(
                                 if (!searchActive) searchQuery = ""
                             }) {
                                 Icon(
-                                    imageVector = if (searchActive) Icons.Outlined.Close else Icons.Outlined.Search,
+                                    imageVector = if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
                                     contentDescription = "Search"
                                 )
                             }
                             Box {
                                 IconButton(onClick = { sortMenuExpanded = true }) {
-                                    Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Sort")
+                                    Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort")
                                 }
                                 DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
                                     BrowserSortMode.entries.forEach { mode ->
@@ -298,17 +319,17 @@ fun FileBrowserScreen(
                             }
                         }
                         IconButton(onClick = onOpenVault) {
-                            Icon(Icons.Outlined.Key, contentDescription = "Password Vault")
+                            Icon(Icons.Rounded.Key, contentDescription = "Password Vault")
                         }
                         IconButton(onClick = onToggleTheme) {
                             Icon(
-                                imageVector = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                                 contentDescription = "Toggle theme"
                             )
                         }
                         Box {
                             IconButton(onClick = { overflowExpanded = true }) {
-                                Icon(Icons.Outlined.MoreVert, contentDescription = "More")
+                                Icon(Icons.Rounded.MoreVert, contentDescription = "More")
                             }
                             DropdownMenu(expanded = overflowExpanded, onDismissRequest = { overflowExpanded = false }) {
                                 DropdownMenuItem(
@@ -345,7 +366,7 @@ fun FileBrowserScreen(
                         val picked = displayedEntries.filter { it.absolutePath in selectedPaths }
                         if (picked.isNotEmpty()) compressTargets = picked
                     },
-                    icon = { Icon(Icons.Outlined.Archive, contentDescription = null) },
+                    icon = { Icon(Icons.Rounded.Archive, contentDescription = null) },
                     text = { Text("Compress (${selectedPaths.size})") }
                 )
             }
@@ -356,14 +377,11 @@ fun FileBrowserScreen(
                 StoragePermissionCard(onRequestStorage = onRequestStorage)
             } else {
                 if (searchActive) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Filter files in this folder…") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                    PillSearchBar(
+                        query = searchQuery,
+                        placeholder = "Filter files in this folder…",
+                        onQueryChange = { searchQuery = it },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                 }
 
@@ -374,28 +392,63 @@ fun FileBrowserScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    quickFolders.forEach { (label, dir) ->
+                    quickFolders.forEach { item ->
+                        val selected = currentDir.absolutePath == item.dir.absolutePath
                         FilterChip(
-                            selected = currentDir.absolutePath == dir.absolutePath,
-                            onClick = { onNavigateDir(dir) },
-                            label = { Text(label) }
+                            selected = selected,
+                            onClick = { onNavigateDir(item.dir) },
+                            shape = RoundedCornerShape(12.dp),
+                            leadingIcon = {
+                                Icon(item.icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = { Text(item.label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            ),
+                            border = if (selected) null else FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = false,
+                                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            )
                         )
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
                 if (!loading && displayedEntries.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(32.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FolderOpen,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
                         Text(
                             text = if (searchQuery.isNotBlank()) "No matching files" else "This folder is empty",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 88.dp)
+                        contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp)
                     ) {
                         items(displayedEntries, key = { it.absolutePath }) { file ->
                             val isSelected = file.absolutePath in selectedPaths
@@ -418,10 +471,6 @@ fun FileBrowserScreen(
                                     else selectedPaths + file.absolutePath
                                 },
                                 onCompressSingle = { compressTargets = listOf(file) }
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 64.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                             )
                         }
                     }
@@ -455,26 +504,31 @@ fun FileBrowserScreen(
 @Composable
 private fun StoragePermissionCard(onRequestStorage: () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth().padding(20.dp)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Storage Access Required", style = MaterialTheme.typography.titleMedium)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = "Grant All Files Access so bzip can open multi-part archives (.part1.rar / .001), extract next to original files, compress files, and permanently delete archives.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = onRequestStorage) { Text("Grant Access") }
+            Spacer(Modifier.height(18.dp))
+            Button(
+                onClick = onRequestStorage,
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Grant Access")
+            }
         }
     }
 }

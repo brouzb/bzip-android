@@ -4,17 +4,26 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AudioFile
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderZip
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.ui.graphics.vector.ImageVector
 import ir.brouzb.bzip.engine.MultiPartDetector
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+enum class FileVisualCategory {
+    FOLDER,
+    ARCHIVE,
+    VIDEO,
+    IMAGE,
+    AUDIO,
+    DOCUMENT
+}
 
 object FormatUtils {
 
@@ -37,7 +46,7 @@ object FormatUtils {
 
     fun formatDate(epochMillis: Long): String {
         if (epochMillis <= 0L) return ""
-        return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(epochMillis))
+        return SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(epochMillis))
     }
 
     fun extensionBadge(fileName: String): String? {
@@ -47,15 +56,26 @@ object FormatUtils {
         return if (dot in 0 until lower.lastIndex) lower.substring(dot + 1).uppercase(Locale.US) else null
     }
 
-    fun iconFor(name: String, isDirectory: Boolean): ImageVector {
-        if (isDirectory) return Icons.Outlined.Folder
-        if (MultiPartDetector.isKnownArchiveExtension(name)) return Icons.Outlined.FolderZip
+    fun categoryFor(name: String, isDirectory: Boolean): FileVisualCategory {
+        if (isDirectory) return FileVisualCategory.FOLDER
+        if (MultiPartDetector.isKnownArchiveExtension(name)) return FileVisualCategory.ARCHIVE
         val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
         return when (ext) {
-            in videoExts -> Icons.Outlined.Movie
-            in imageExts -> Icons.Outlined.Image
-            in audioExts -> Icons.Outlined.AudioFile
-            else -> Icons.Outlined.Description
+            in videoExts -> FileVisualCategory.VIDEO
+            in imageExts -> FileVisualCategory.IMAGE
+            in audioExts -> FileVisualCategory.AUDIO
+            else -> FileVisualCategory.DOCUMENT
+        }
+    }
+
+    fun iconFor(name: String, isDirectory: Boolean): ImageVector {
+        return when (categoryFor(name, isDirectory)) {
+            FileVisualCategory.FOLDER -> Icons.Rounded.Folder
+            FileVisualCategory.ARCHIVE -> Icons.Rounded.FolderZip
+            FileVisualCategory.VIDEO -> Icons.Rounded.Movie
+            FileVisualCategory.IMAGE -> Icons.Rounded.Image
+            FileVisualCategory.AUDIO -> Icons.Rounded.AudioFile
+            FileVisualCategory.DOCUMENT -> Icons.Rounded.Description
         }
     }
 
