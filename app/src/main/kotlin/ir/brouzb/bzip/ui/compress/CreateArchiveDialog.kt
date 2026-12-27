@@ -3,19 +3,23 @@ package ir.brouzb.bzip.ui.compress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.brouzb.bzip.engine.OutputArchiveFormat
 
@@ -42,6 +47,7 @@ data class CreateArchiveRequest(
 fun CreateArchiveDialog(
     itemCount: Int,
     suggestedBaseName: String,
+    destinationDirDisplay: String = "",
     onConfirm: (CreateArchiveRequest) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -51,13 +57,19 @@ fun CreateArchiveDialog(
     var showPassword by remember { mutableStateOf(true) }
     var saveToVault by remember { mutableStateOf(true) }
 
+    val previewFileName = "${baseName.trim().ifBlank { "archive" }}.${format.extension}"
+    val fullPreviewPath = if (destinationDirDisplay.isNotBlank()) {
+        if (destinationDirDisplay.endsWith("/")) "$destinationDirDisplay$previewFileName"
+        else "$destinationDirDisplay/$previewFileName"
+    } else previewFileName
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
                 Text("Compress", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = if (itemCount == 1) "1 selected item" else "$itemCount selected items",
+                    text = if (itemCount == 1) "1 selected item • saves next to source" else "$itemCount selected items • saves next to source",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -83,6 +95,34 @@ fun CreateArchiveDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = fullPreviewPath,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = format == OutputArchiveFormat.ZIP,
@@ -106,7 +146,7 @@ fun CreateArchiveDialog(
                     trailingIcon = {
                         IconButton(onClick = { showPassword = !showPassword }) {
                             Icon(
-                                imageVector = if (showPassword) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                                imageVector = if (showPassword) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                                 contentDescription = if (showPassword) "Hide password" else "Show password"
                             )
                         }
@@ -133,7 +173,7 @@ fun CreateArchiveDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     onConfirm(
                         CreateArchiveRequest(

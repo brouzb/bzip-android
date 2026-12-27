@@ -1,5 +1,7 @@
 #include <jni.h>
+#include <algorithm>
 #include <atomic>
+#include <mutex>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -9,6 +11,8 @@
 #include "archive_writer.h"
 
 namespace {
+
+JavaVM* g_vm = nullptr;
 
 std::string JStringToStd(JNIEnv* env, jstring js) {
     if (!js) return {};
@@ -23,18 +27,96 @@ std::atomic<bool>* TokenPtr(jlong handle) {
     return (handle == 0) ? nullptr : reinterpret_cast<std::atomic<bool>*>(handle);
 }
 
+class JniProgressDispatcher {
+    jobject globalCb_ = nullptr;
+    jmethodID methodId_ = nullptr;
+    std::mutex callMutex_;
+
+public:
+    JniProgressDispatcher(JNIEnv* env, jobject localCb) {
+        if (!env || !localCb) return;
+        if (!g_vm) env->GetJavaVM(&g_vm);
+        jclass cls = env->GetObjectClass(localCb);
+        if (!cls) return;
+        jmethodID mid = env->GetMethodID(cls, "onProgress", "(JJ)V");
+        env->DeleteLocalRef(cls);
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            return;
+        }
+        if (!mid) return;
+        globalCb_ = env->NewGlobalRef(localCb);
+        methodId_ = mid;
+    }
+
+    ~JniProgressDispatcher() {
+        if (!globalCb_ || !g_vm) return;
+        JNIEnv* env = nullptr;
+        bool attachedHere = false;
+        const jint getRes = g_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+        if (getRes == JNI_EDETACHED) {
+            if (g_vm->AttachCurrentThread(&env, nullptr) == JNI_OK && env) {
+                attachedHere = true;
+            }
+        }
+        if (env) {
+            env->DeleteGlobalRef(globalCb_);
+        }
+        if (attachedHere) {
+            g_vm->DetachCurrentThread();
+        }
+        globalCb_ = nullptr;
+    }
+
+    JniProgressDispatcher(const JniProgressDispatcher&) = delete;
+    JniProgressDispatcher& operator=(const JniProgressDispatcher&) = delete;
+
+    bool IsValid() const {
+        return globalCb_ != nullptr && methodId_ != nullptr && g_vm != nullptr;
+    }
+
+    void Dispatch(uint64_t done, uint64_t total) {
+        if (!IsValid()) return;
+        std::lock_guard<std::mutex> lock(callMutex_);
+        if (!globalCb_ || !g_vm) return;
+
+        JNIEnv* env = nullptr;
+        bool attachedHere = false;
+        const jint getRes = g_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+        if (getRes == JNI_EDETACHED) {
+            if (g_vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) {
+                return;
+            }
+            attachedHere = true;
+        } else if (getRes != JNI_OK || !env) {
+            return;
+        }
+
+        env->CallVoidMethod(globalCb_, methodId_, static_cast<jlong>(done), static_cast<jlong>(total));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+        }
+
+        if (attachedHere) {
+            g_vm->DetachCurrentThread();
+        }
+    }
+};
+
 jobject MakeOpResult(JNIEnv* env, bzip::EngineStatus status, int32_t count, const std::string& err) {
     jclass resCls = env->FindClass("ir/brouzb/bzip/engine/NativeOpResult");
     jmethodID resCtor = env->GetMethodID(resCls, "<init>", "(IILjava/lang/String;)V");
     jstring jErr = env->NewStringUTF(err.c_str());
     jobject out = env->NewObject(resCls, resCtor, static_cast<jint>(status), static_cast<jint>(count), jErr);
     env->DeleteLocalRef(jErr);
+    env->DeleteLocalRef(resCls);
     return out;
 }
 
 } // namespace
 
-extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*) {
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
+    g_vm = vm;
     bzip::InitializeEngineRuntime();
     return JNI_VERSION_1_6;
 }
@@ -98,6 +180,8 @@ Java_ir_brouzb_bzip_engine_NativeBridge_nativeListEntries(
     env->DeleteLocalRef(jFmt);
     env->DeleteLocalRef(jErr);
     env->DeleteLocalRef(arr);
+    env->DeleteLocalRef(entryCls);
+    env->DeleteLocalRef(resCls);
     return resultObj;
 }
 
@@ -126,17 +210,11 @@ Java_ir_brouzb_bzip_engine_NativeBridge_nativeExtract(
         }
     }
 
-    jmethodID onProgressMid = nullptr;
-    if (jProgressCb) {
-        jclass cbCls = env->GetObjectClass(jProgressCb);
-        onProgressMid = env->GetMethodID(cbCls, "onProgress", "(JJ)V");
-        env->DeleteLocalRef(cbCls);
-    }
+    JniProgressDispatcher dispatcher(env, jProgressCb);
     bzip::ProgressFn progressFn = nullptr;
-    if (jProgressCb && onProgressMid) {
-        progressFn = [env, jProgressCb, onProgressMid](uint64_t done, uint64_t total) {
-            env->CallVoidMethod(jProgressCb, onProgressMid, static_cast<jlong>(done), static_cast<jlong>(total));
-            if (env->ExceptionCheck()) env->ExceptionClear();
+    if (dispatcher.IsValid()) {
+        progressFn = [&dispatcher](uint64_t done, uint64_t total) {
+            dispatcher.Dispatch(done, total);
         };
     }
 
@@ -178,17 +256,11 @@ Java_ir_brouzb_bzip_engine_NativeBridge_nativeCreateArchive(
         }
     }
 
-    jmethodID onProgressMid = nullptr;
-    if (jProgressCb) {
-        jclass cbCls = env->GetObjectClass(jProgressCb);
-        onProgressMid = env->GetMethodID(cbCls, "onProgress", "(JJ)V");
-        env->DeleteLocalRef(cbCls);
-    }
+    JniProgressDispatcher dispatcher(env, jProgressCb);
     bzip::ProgressFn progressFn = nullptr;
-    if (jProgressCb && onProgressMid) {
-        progressFn = [env, jProgressCb, onProgressMid](uint64_t done, uint64_t total) {
-            env->CallVoidMethod(jProgressCb, onProgressMid, static_cast<jlong>(done), static_cast<jlong>(total));
-            if (env->ExceptionCheck()) env->ExceptionClear();
+    if (dispatcher.IsValid()) {
+        progressFn = [&dispatcher](uint64_t done, uint64_t total) {
+            dispatcher.Dispatch(done, total);
         };
     }
 

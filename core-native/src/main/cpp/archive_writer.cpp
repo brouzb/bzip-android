@@ -1,8 +1,10 @@
 #include "archive_writer.h"
 #include "bzip_utf.h"
 
+#include <atomic>
 #include <cerrno>
 #include <fcntl.h>
+#include <mutex>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -101,9 +103,10 @@ class BzipUpdateCallback final
     bool hasPassword_ = false;
     std::atomic<bool>* cancelFlag_ = nullptr;
     ProgressFn progressFn_;
-    uint64_t totalBytes_ = 0;
+    std::mutex progressMutex_;
+    std::atomic<uint64_t> totalBytes_{0};
     uint64_t lastReportedBytes_ = 0;
-    int32_t okCount_ = 0;
+    std::atomic<int32_t> okCount_{0};
 
 public:
     BzipUpdateCallback(
@@ -117,7 +120,7 @@ public:
         , cancelFlag_(cancelFlag)
         , progressFn_(std::move(progressFn)) {}
 
-    int32_t OkCount() const { return okCount_; }
+    int32_t OkCount() const { return okCount_.load(std::memory_order_relaxed); }
 
     STDMETHOD(QueryInterface)(REFGUID iid, void** outObject) override {
         if (!outObject) return E_INVALIDARG;
@@ -143,7 +146,7 @@ public:
     }
 
     STDMETHOD(SetTotal)(UInt64 total) override {
-        totalBytes_ = total;
+        totalBytes_.store(total, std::memory_order_relaxed);
         return S_OK;
     }
 
@@ -151,9 +154,17 @@ public:
         if (cancelFlag_ && cancelFlag_->load(std::memory_order_relaxed)) return E_ABORT;
         if (progressFn_ && completeValue) {
             const uint64_t cur = *completeValue;
-            if (cur >= lastReportedBytes_ + 65536 || (totalBytes_ > 0 && cur >= totalBytes_)) {
-                lastReportedBytes_ = cur;
-                progressFn_(cur, totalBytes_);
+            const uint64_t tot = totalBytes_.load(std::memory_order_relaxed);
+            bool shouldReport = false;
+            {
+                std::lock_guard<std::mutex> lock(progressMutex_);
+                if (cur >= lastReportedBytes_ + 131072 || (tot > 0 && cur >= tot && cur != lastReportedBytes_)) {
+                    lastReportedBytes_ = cur;
+                    shouldReport = true;
+                }
+            }
+            if (shouldReport) {
+                progressFn_(cur, tot);
             }
         }
         return S_OK;
@@ -209,7 +220,7 @@ public:
 
     STDMETHOD(SetOperationResult)(Int32 opRes) override {
         if (opRes == NArchive::NUpdate::NOperationResult::kOK) {
-            ++okCount_;
+            okCount_.fetch_add(1, std::memory_order_relaxed);
         }
         return (cancelFlag_ && cancelFlag_->load(std::memory_order_relaxed)) ? E_ABORT : S_OK;
     }
@@ -260,11 +271,13 @@ CreateResult CreateArchiveFile(
     if (outArc->QueryInterface(IID_ISetProperties, reinterpret_cast<void**>(&setProps)) == S_OK && setProps) {
         std::vector<const wchar_t*> names;
         std::vector<NWindows::NCOM::CPropVariant> values;
-        names.reserve(4);
-        values.reserve(4);
+        names.reserve(5);
+        values.reserve(5);
 
         names.push_back(L"x");
         values.emplace_back(static_cast<UInt32>(5));
+        names.push_back(L"mt");
+        values.emplace_back(static_cast<UInt32>(2)); // Balanced multi-threading for mobile CPU & RAM
 
         if (formatNameLower == "zip") {
             names.push_back(L"cu");
@@ -274,8 +287,6 @@ CreateResult CreateArchiveFile(
                 values.emplace_back(L"AES256");
             }
         } else if (formatNameLower == "7z") {
-            names.push_back(L"mt");
-            values.emplace_back(static_cast<UInt32>(2)); // Balanced threads for mobile RAM
             if (!password.empty()) {
                 names.push_back(L"he");
                 values.emplace_back(true); // Encrypt archive headers/filenames

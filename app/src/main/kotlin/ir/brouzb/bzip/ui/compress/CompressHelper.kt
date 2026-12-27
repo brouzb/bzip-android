@@ -6,6 +6,11 @@ import java.io.File
 
 object CompressHelper {
 
+    fun resolveSourceParentDir(selectedFiles: List<File>, fallbackDir: File): File {
+        val parent = selectedFiles.firstOrNull()?.parentFile
+        return if (parent != null && parent.isDirectory) parent else fallbackDir
+    }
+
     fun suggestBaseName(selectedFiles: List<File>, parentDir: File): String {
         val raw = when {
             selectedFiles.size == 1 -> {
@@ -26,6 +31,18 @@ object CompressHelper {
         } else trimmed
         val safeBase = stripped.trim('.').ifBlank { "archive" }
         return File(parentDir, "$safeBase$extSuffix")
+    }
+
+    fun resolveUniqueOutputFile(parentDir: File, baseNameInput: String, format: OutputArchiveFormat): File {
+        val initial = resolveOutputFile(parentDir, baseNameInput, format)
+        if (!initial.exists()) return initial
+        val extSuffix = ".${format.extension}"
+        val stem = initial.name.removeSuffix(extSuffix)
+        for (i in 1..999) {
+            val candidate = File(parentDir, "$stem ($i)$extSuffix")
+            if (!candidate.exists()) return candidate
+        }
+        return File(parentDir, "${stem}_${System.currentTimeMillis()}$extSuffix")
     }
 
     fun collectSourceItems(selectedFiles: List<File>, excludeOutputFile: File? = null): List<ArchiveSourceItem> {

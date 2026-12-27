@@ -177,7 +177,8 @@ fun FileBrowserScreen(
     }
 
     fun runCompression(targets: List<File>, request: CreateArchiveRequest) {
-        val outputFile = CompressHelper.resolveOutputFile(currentDir, request.baseName, request.format)
+        val outputParentDir = CompressHelper.resolveSourceParentDir(targets, currentDir)
+        val outputFile = CompressHelper.resolveUniqueOutputFile(outputParentDir, request.baseName, request.format)
         compressProgress = CompressProgressState(outputFile.name)
 
         uiScope.launch {
@@ -480,10 +481,19 @@ fun FileBrowserScreen(
     }
 
     compressTargets?.let { targets ->
-        val suggested = remember(targets, currentDir) { CompressHelper.suggestBaseName(targets, currentDir) }
+        val outputParentDir = remember(targets, currentDir) {
+            CompressHelper.resolveSourceParentDir(targets, currentDir)
+        }
+        val suggested = remember(targets, outputParentDir) {
+            CompressHelper.suggestBaseName(targets, outputParentDir)
+        }
+        val destinationDisplay = remember(outputParentDir, storageRoot) {
+            outputParentDir.absolutePath.removePrefix(storageRoot.absolutePath).ifEmpty { "/Internal Storage" }
+        }
         CreateArchiveDialog(
             itemCount = targets.size,
             suggestedBaseName = suggested,
+            destinationDirDisplay = destinationDisplay,
             onConfirm = { req ->
                 compressTargets = null
                 runCompression(targets, req)

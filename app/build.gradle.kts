@@ -11,8 +11,8 @@ android {
         applicationId = "ir.brouzb.bzip"
         minSdk = 29
         targetSdk = 35
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 111
+        versionName = "1.1.1"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
